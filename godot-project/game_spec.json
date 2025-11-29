@@ -1,0 +1,221 @@
+{
+  "game": {
+    "name": "Snowball Toss Adventure",
+    "type": "2D",
+    "description": "A 2D realtime game where players throw snowballs at moving snowmen to score points. Features unlockable skins, levels, power-ups, and boss battles in a cute winter theme.",
+    "genre": "shooter",
+    "version": "1.0.0"
+  },
+  "settings": {
+    "window": {
+      "width": 1280,
+      "height": 720,
+      "resizable": true
+    },
+    "physics": {
+      "enabled": true,
+      "gravity": {
+        "x": 0,
+        "y": 980
+      }
+    },
+    "rendering": {}
+  },
+  "scenes": [
+    {
+      "name": "Main",
+      "type": "2D",
+      "path": "res://scenes/Main.tscn",
+      "nodes": [
+        {
+          "name": "Root",
+          "type": "Node2D",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "children": [
+            {
+              "name": "Thrower",
+              "type": "CharacterBody2D",
+              "position": {
+                "x": 100,
+                "y": 300,
+                "z": 0
+              },
+              "children": [
+                {
+                  "name": "Sprite2D",
+                  "type": "Sprite2D",
+                  "position": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "properties": {
+                    "texture": ""
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Camera",
+              "type": "Camera2D",
+              "position": {
+                "x": 0,
+                "y": 0,
+                "z": 5
+              },
+              "properties": {}
+            },
+            {
+              "name": "Snowman",
+              "type": "CharacterBody2D",
+              "position": {
+                "x": 300,
+                "y": 300,
+                "z": 0
+              },
+              "children": [
+                {
+                  "name": "Sprite2D",
+                  "type": "Sprite2D",
+                  "position": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "properties": {
+                    "texture": ""
+                  }
+                }
+              ]
+            },
+            {
+              "name": "Boss Snowman",
+              "type": "CharacterBody2D",
+              "position": {
+                "x": 400,
+                "y": 300,
+                "z": 0
+              },
+              "children": [
+                {
+                  "name": "Sprite2D",
+                  "type": "Sprite2D",
+                  "position": {
+                    "x": 0,
+                    "y": 0
+                  },
+                  "properties": {
+                    "texture": ""
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "camera": {
+        "type": "Camera2D",
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      }
+    }
+  ],
+  "assets": {
+    "sprites": [
+      {
+        "name": "player_default",
+        "path": "res://assets/sprites/player_default.png",
+        "type": "character"
+      },
+      {
+        "name": "player_blue",
+        "path": "res://assets/sprites/player_blue.png",
+        "type": "character"
+      },
+      {
+        "name": "player_santa",
+        "path": "res://assets/sprites/player_santa.png",
+        "type": "character"
+      },
+      {
+        "name": "player_elf",
+        "path": "res://assets/sprites/player_elf.png",
+        "type": "character"
+      },
+      {
+        "name": "snowman_basic",
+        "path": "res://assets/sprites/snowman_basic.png",
+        "type": "enemy"
+      },
+      {
+        "name": "snowman_boss",
+        "path": "res://assets/sprites/snowman_boss.png",
+        "type": "enemy"
+      },
+      {
+        "name": "snowball",
+        "path": "res://assets/sprites/snowball.png",
+        "type": "projectile"
+      },
+      {
+        "name": "powerup_rapid_fire",
+        "path": "res://assets/sprites/powerup_rapid_fire.png",
+        "type": "powerup"
+      },
+      {
+        "name": "powerup_double_points",
+        "path": "res://assets/sprites/powerup_double_points.png",
+        "type": "powerup"
+      },
+      {
+        "name": "powerup_freeze",
+        "path": "res://assets/sprites/powerup_freeze.png",
+        "type": "powerup"
+      },
+      {
+        "name": "powerup_mega_snowball",
+        "path": "res://assets/sprites/powerup_mega_snowball.png",
+        "type": "powerup"
+      }
+    ],
+    "sounds": [
+      {
+        "name": "throw",
+        "path": "res://assets/sounds/throw.wav",
+        "type": "sfx"
+      },
+      {
+        "name": "hit",
+        "path": "res://assets/sounds/hit.wav",
+        "type": "sfx"
+      },
+      {
+        "name": "boss_hit",
+        "path": "res://assets/sounds/boss_hit.wav",
+        "type": "sfx"
+      },
+      {
+        "name": "powerup",
+        "path": "res://assets/sounds/powerup.wav",
+        "type": "sfx"
+      },
+      {
+        "name": "level_up",
+        "path": "res://assets/sounds/level_up.wav",
+        "type": "sfx"
+      }
+    ],
+    "music": [
+      {
+        "name": "background",
+        "path": "res://assets/music/winter_loop.ogg"
+      }
+    ]
+  },
+  "scripts": []
+}
