@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Snowball Toss – Tap to Throw Game</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="game-container">
+        <h1 class="title">❄️ Snowball Toss Adventure ❄️</h1>
+        <p class="description">Tap anywhere to throw snowballs at snowmen! Hit them for points and unlock new skins!</p>
+        
+        <div class="game-ui">
+            <div class="score-display">Score: <span id="score">0</span></div>
+            <div class="level-display">Level: <span id="level">1</span></div>
+            <div class="power-up-timer" id="power-up-timer" style="display: none;">Power-up: <span id="timer">0</span>s</div>
+        </div>
+        
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <div class="controls-info">
+            Tap anywhere to throw snowballs! 🎯
+        </div>
+        
+        <div class="menu-buttons">
+            <button id="skins-button" class="menu-btn">🎨 Skins</button>
+            <button id="restart-button" class="menu-btn">🔄 Restart</button>
+        </div>
+        
+        <div id="status" class="status-message status-info">Ready to play!</div>
+    </div>
+
+    <!-- Skins Menu -->
+    <div id="skins-menu" class="skins-menu" style="display: none;">
+        <div class="skins-content">
+            <h2>Choose Your Skin</h2>
+            <div class="skin-grid">
+                <div class="skin-option" data-skin="0">
+                    <div class="skin-preview">👦</div>
+                    <div class="skin-name">Kid</div>
+                    <div class="skin-unlock">Unlocked</div>
+                </div>
+                <div class="skin-option" data-skin="1">
+                    <div class="skin-preview">🥷</div>
+                    <div class="skin-name">Ninja</div>
+                    <div class="skin-unlock">Unlock at 20 pts</div>
+                </div>
+                <div class="skin-option" data-skin="2">
+                    <div class="skin-preview">🤖</div>
+                    <div class="skin-name">Robot</div>
+                    <div class="skin-unlock">Unlock at 50 pts</div>
+                </div>
+                <div class="skin-option" data-skin="3">
+                    <div class="skin-preview">🧝‍♀️</div>
+                    <div class="skin-name">Snow-Elf</div>
+                    <div class="skin-unlock">Unlock at 100 pts</div>
+                </div>
+                <div class="skin-option" data-skin="4">
+                    <div class="skin-preview">🐧</div>
+                    <div class="skin-name">Penguin</div>
+                    <div class="skin-unlock">Unlock at 200 pts</div>
+                </div>
+            </div>
+            <button id="close-skins" class="close-btn">Close</button>
+        </div>
+    </div>
+
+    <!-- Level Clear Animation -->
+    <div id="level-clear" class="level-clear" style="display: none;">
+        <div class="level-clear-content">
+            <h2>🎉 LEVEL CLEAR! 🎉</h2>
+            <p>Great job! Continue to the next level.</p>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

@@ -4,6 +4,8 @@ class SnowballTossGame {
         this.ctx = this.canvas.getContext('2d');
         this.scoreElement = document.getElementById('score');
         this.levelElement = document.getElementById('level');
+        this.powerUpTimerElement = document.getElementById('power-up-timer');
+        this.timerElement = document.getElementById('timer');
         this.statusElement = document.getElementById('status');
         
         // Game constants
@@ -25,11 +27,11 @@ class SnowballTossGame {
         this.level = 1;
         this.misses = 0;
         this.maxMisses = 10;
-        this.bossSpawnScore = 50;
-        this.lastBossScore = 0;
+        this.bossSpawnLevel = 5; // Every 5 levels
+        this.lastBossLevel = 0;
         
         // Player
-        this.playerSkin = 0; // 0: default, 1: blue, 2: santa, 3: elf
+        this.playerSkin = 0; // 0: kid, 1: ninja, 2: robot, 3: snow-elf, 4: penguin
         this.playerX = this.CANVAS_WIDTH / 2 - this.PLAYER_SIZE / 2;
         this.playerY = this.CANVAS_HEIGHT - this.PLAYER_SIZE - 20;
         
@@ -44,16 +46,16 @@ class SnowballTossGame {
         // Power-up state
         this.activePowerUp = null;
         this.powerUpEndTime = 0;
+        this.shieldActive = false;
         
         // Timing
         this.lastSnowmanSpawn = 0;
         this.spawnInterval = 2000; // 2 seconds
         this.lastPowerUpSpawn = 0;
-        this.powerUpSpawnChance = 0.05; // 5%
+        this.powerUpSpawnInterval = 10000; // 10 seconds
         
-        // Controls
-        this.mouseX = 0;
-        this.mouseY = 0;
+        // Backgrounds
+        this.backgrounds = ['#e0f2fe', '#b3e5fc', '#81d4fa', '#4fc3f7', '#29b6f6']; // Different blues for every 5 levels
         
         this.init();
     }
@@ -72,18 +74,35 @@ class SnowballTossGame {
             this.handleThrow(e.touches[0]);
         });
         
-        // Mouse move for aiming
-        this.canvas.addEventListener('mousemove', (e) => {
-            const rect = this.canvas.getBoundingClientRect();
-            this.mouseX = e.clientX - rect.left;
-            this.mouseY = e.clientY - rect.top;
-        });
+        // Menu buttons
+        document.getElementById('skins-button').addEventListener('click', () => this.showSkinsMenu());
+        document.getElementById('restart-button').addEventListener('click', () => location.reload());
+        document.getElementById('close-skins').addEventListener('click', () => this.hideSkinsMenu());
         
-        // Keyboard for desktop
-        document.addEventListener('keydown', (e) => {
-            if (e.code === 'Space') {
-                e.preventDefault();
-                this.handleThrow({ clientX: this.canvas.width / 2, clientY: this.canvas.height / 2 });
+        // Skin selection
+        document.querySelectorAll('.skin-option').forEach(option => {
+            option.addEventListener('click', () => {
+                const skin = parseInt(option.dataset.skin);
+                if (this.canUnlockSkin(skin)) {
+                    this.playerSkin = skin;
+                    this.updateSkinSelection();
+                    this.hideSkinsMenu();
+                }
+            });
+        });
+    }
+    
+    canUnlockSkin(skin) {
+        const unlockScores = [0, 20, 50, 100, 200];
+        return this.score >= unlockScores[skin];
+    }
+    
+    updateSkinSelection() {
+        document.querySelectorAll('.skin-option').forEach((option, index) => {
+            if (index === this.playerSkin) {
+                option.classList.add('selected');
+            } else {
+                option.classList.remove('selected');
             }
         });
     }
@@ -138,24 +157,35 @@ class SnowballTossGame {
         const velocityX = Math.cos(angle) * power;
         const velocityY = Math.sin(angle) * power - 2; // Slight upward bias
         
-        const snowball = {
-            x: startX - this.SNOWBALL_SIZE / 2,
-            y: startY - this.SNOWBALL_SIZE / 2,
-            velocityX: velocityX,
-            velocityY: velocityY,
-            size: this.activePowerUp === 'mega' ? this.SNOWBALL_SIZE * 2 : this.SNOWBALL_SIZE,
-            mega: this.activePowerUp === 'mega',
-            trail: []
-        };
-        
-        this.snowballs.push(snowball);
+        // Handle power-ups
+        if (this.activePowerUp === 'double') {
+            // Throw two snowballs
+            this.createSnowball(startX, startY, velocityX, velocityY);
+            this.createSnowball(startX, startY, velocityX + 2, velocityY); // Slight offset
+        } else {
+            this.createSnowball(startX, startY, velocityX, velocityY);
+        }
         
         // Reset mega power-up after use
-        if (this.activePowerUp === 'mega') {
+        if (this.activePowerUp === 'fire') {
             this.activePowerUp = null;
             this.powerUpEndTime = 0;
             this.updatePowerUpDisplay();
         }
+    }
+    
+    createSnowball(x, y, velocityX, velocityY) {
+        const snowball = {
+            x: x - this.SNOWBALL_SIZE / 2,
+            y: y - this.SNOWBALL_SIZE / 2,
+            velocityX: velocityX,
+            velocityY: velocityY,
+            size: this.activePowerUp === 'fire' ? this.SNOWBALL_SIZE * 1.5 : this.SNOWBALL_SIZE,
+            fire: this.activePowerUp === 'fire',
+            trail: []
+        };
+        
+        this.snowballs.push(snowball);
     }
     
     getDistance(x1, y1, x2, y2) {
@@ -170,7 +200,14 @@ class SnowballTossGame {
         // Update power-ups
         if (this.activePowerUp && currentTime > this.powerUpEndTime) {
             this.activePowerUp = null;
+            this.shieldActive = false;
             this.updatePowerUpDisplay();
+        }
+        
+        // Update power-up timer display
+        if (this.activePowerUp) {
+            const remaining = Math.ceil((this.powerUpEndTime - currentTime) / 1000);
+            this.timerElement.textContent = remaining;
         }
         
         // Spawn snowmen
@@ -179,14 +216,14 @@ class SnowballTossGame {
             this.lastSnowmanSpawn = currentTime;
         }
         
-        // Spawn power-ups randomly
-        if (Math.random() < this.powerUpSpawnChance && currentTime - this.lastPowerUpSpawn > 10000) {
+        // Spawn power-ups
+        if (currentTime - this.lastPowerUpSpawn > this.powerUpSpawnInterval) {
             this.spawnPowerUp();
             this.lastPowerUpSpawn = currentTime;
         }
         
         // Spawn boss
-        if (this.score >= this.bossSpawnScore && this.score - this.lastBossScore >= 50 && !this.boss) {
+        if (this.level % 5 === 0 && this.level !== this.lastBossLevel && !this.boss) {
             this.spawnBoss();
         }
         
@@ -207,31 +244,30 @@ class SnowballTossGame {
         });
         
         // Update snowmen
+        const speedMultiplier = this.activePowerUp === 'slow' ? 0.5 : 1;
         this.snowmen.forEach(snowman => {
             if (!snowman.active) return;
             
-            if (this.activePowerUp !== 'freeze') {
-                snowman.x -= snowman.speed;
-            }
+            snowman.x -= snowman.speed * speedMultiplier;
             
             // Check if snowman reached left side (miss)
             if (snowman.x + snowman.size < 0) {
                 snowman.active = false;
-                this.misses++;
-                if (this.misses >= this.maxMisses) {
-                    this.gameOver = true;
-                    this.showGameOverScreen();
+                if (!this.shieldActive) {
+                    this.misses++;
+                    if (this.misses >= this.maxMisses) {
+                        this.gameOver = true;
+                        this.showGameOverScreen();
+                    }
                 }
             }
         });
         
         // Update boss
         if (this.boss && this.boss.active) {
-            if (this.activePowerUp !== 'freeze') {
-                this.boss.x += this.boss.direction * this.boss.speed;
-                if (this.boss.x <= 0 || this.boss.x + this.boss.size >= this.CANVAS_WIDTH) {
-                    this.boss.direction *= -1;
-                }
+            this.boss.x += this.boss.direction * this.boss.speed * speedMultiplier;
+            if (this.boss.x <= 0 || this.boss.x + this.boss.size >= this.CANVAS_WIDTH) {
+                this.boss.direction *= -1;
             }
         }
         
@@ -258,7 +294,7 @@ class SnowballTossGame {
     
     spawnSnowman() {
         const height = Math.random() * (this.CANVAS_HEIGHT - 200) + 100;
-        const speed = this.SNOWMAN_SPEED_BASE + (this.level - 1) * 0.5;
+        const speed = this.SNOWMAN_SPEED_BASE + (this.level - 1) * 0.1; // Slight increase per level
         
         const snowman = {
             x: this.CANVAS_WIDTH,
@@ -285,11 +321,11 @@ class SnowballTossGame {
         };
         
         this.createBossHealthBar();
-        this.playSound('boss_appear');
+        this.playSound('boss_music');
     }
     
     spawnPowerUp() {
-        const types = ['rapid', 'double', 'freeze', 'mega'];
+        const types = ['double', 'slow', 'fire', 'shield'];
         const type = types[Math.floor(Math.random() * types.length)];
         const x = Math.random() * (this.CANVAS_WIDTH - 40) + 20;
         
@@ -315,7 +351,8 @@ class SnowballTossGame {
                     snowman.active = false;
                     
                     // Score
-                    let points = this.activePowerUp === 'double' ? 2 : 1;
+                    let points = 1;
+                    if (snowball.fire) points = 5; // Fire snowball instant kill
                     this.score += points;
                     this.scoreElement.textContent = this.score;
                     
@@ -331,16 +368,17 @@ class SnowballTossGame {
             // Snowballs vs Boss
             if (this.boss && this.boss.active) {
                 if (this.checkRectCollision(snowball, this.boss)) {
-                    this.boss.health -= snowball.mega ? 2 : 1;
+                    this.boss.health -= snowball.fire ? 5 : 1; // Fire deals max damage
                     this.updateBossHealthBar();
                     
                     if (this.boss.health <= 0) {
                         this.boss.active = false;
                         this.score += 10;
                         this.scoreElement.textContent = this.score;
-                        this.lastBossScore = this.score;
+                        this.lastBossLevel = this.level;
                         this.createBossExplosion();
-                        this.playSound('boss_defeat');
+                        this.showLevelClear();
+                        this.playSound('level_clear');
                         this.removeBossHealthBar();
                     } else {
                         this.playSound('boss_hit');
@@ -381,54 +419,37 @@ class SnowballTossGame {
     
     activatePowerUp(type) {
         this.activePowerUp = type;
-        this.powerUpEndTime = Date.now() + (type === 'freeze' ? 3000 : 5000);
+        this.powerUpEndTime = Date.now() + 5000; // 5 seconds
         this.updatePowerUpDisplay();
+        
+        if (type === 'shield') {
+            this.shieldActive = true;
+        }
     }
     
     updatePowerUpDisplay() {
-        const display = document.getElementById('power-up-display');
-        if (display) {
-            if (this.activePowerUp) {
-                display.textContent = `Power-up: ${this.activePowerUp.charAt(0).toUpperCase() + this.activePowerUp.slice(1)}`;
-                display.className = `power-up-active power-up-${this.activePowerUp}`;
-            } else {
-                display.textContent = '';
-                display.className = 'power-up-active';
-            }
+        if (this.activePowerUp) {
+            this.powerUpTimerElement.style.display = 'block';
+        } else {
+            this.powerUpTimerElement.style.display = 'none';
         }
     }
     
     updateLevel() {
-        let newLevel = 1;
-        if (this.score >= 100) newLevel = 5;
-        else if (this.score >= 60) newLevel = 4;
-        else if (this.score >= 40) newLevel = 3;
-        else if (this.score >= 20) newLevel = 2;
-        
+        const newLevel = Math.min(20, Math.floor(this.score / 10) + 1); // Level up every 10 points, max 20
         if (newLevel !== this.level) {
             this.level = newLevel;
-            this.levelElement.textContent = `Level ${this.level}`;
-            this.showLevelUpAnimation();
+            this.levelElement.textContent = this.level;
             this.adjustDifficulty();
             this.playSound('level_up');
         }
     }
     
     adjustDifficulty() {
-        switch (this.level) {
-            case 2:
-                this.spawnInterval = 1800;
-                break;
-            case 3:
-                this.spawnInterval = 1500;
-                break;
-            case 4:
-                this.SNOWMAN_SPEED_BASE = 3;
-                break;
-            case 5:
-                this.powerUpSpawnChance = 0.07;
-                break;
-        }
+        this.spawnInterval = Math.max(500, 2000 - (this.level - 1) * 100); // Faster spawning
+        // Background change every 5 levels
+        const bgIndex = Math.floor((this.level - 1) / 5);
+        document.body.style.background = `linear-gradient(135deg, ${this.backgrounds[bgIndex]} 0%, #ffffff 100%)`;
     }
     
     createBossHealthBar() {
@@ -540,7 +561,7 @@ class SnowballTossGame {
         
         // Draw snowballs
         this.snowballs.forEach(snowball => {
-            this.drawSnowball(snowball.x, snowball.y, snowball.size, snowball.trail);
+            this.drawSnowball(snowball.x, snowball.y, snowball.size, snowball.trail, snowball.fire);
         });
         
         // Draw particles
@@ -561,9 +582,7 @@ class SnowballTossGame {
     }
     
     getBackgroundColor() {
-        const baseColor = [224, 242, 254]; // Light blue
-        const tint = (this.level - 1) * 10;
-        return `rgb(${Math.max(0, baseColor[0] - tint)}, ${Math.max(0, baseColor[1] - tint)}, ${baseColor[2]})`;
+        return '#f7fafc'; // Canvas background
     }
     
     drawSnowman(x, y, size, hit) {
@@ -645,10 +664,10 @@ class SnowballTossGame {
         
         let color;
         switch (type) {
-            case 'rapid': color = '#d69e2e'; break;
             case 'double': color = '#ffd700'; break;
-            case 'freeze': color = '#4299e1'; break;
-            case 'mega': color = '#e2e8f0'; break;
+            case 'slow': color = '#4299e1'; break;
+            case 'fire': color = '#e53e3e'; break;
+            case 'shield': color = '#38a169'; break;
         }
         
         this.ctx.fillStyle = color;
@@ -667,11 +686,11 @@ class SnowballTossGame {
         this.ctx.restore();
     }
     
-    drawSnowball(x, y, size, trail) {
+    drawSnowball(x, y, size, trail, fire) {
         // Draw trail
         trail.forEach((point, index) => {
-            this.ctx.globalAlpha = (index / trail.length) * 0.5;
-            this.ctx.fillStyle = '#e2e8f0';
+            this.ctx.globalAlpha = (index /trail.length) * 0.5;
+            this.ctx.fillStyle = fire ? '#ff6b35' : '#e2e8f0';
             this.ctx.beginPath();
             this.ctx.arc(point.x + size/2, point.y + size/2, size/2 * (index / trail.length), 0, Math.PI * 2);
             this.ctx.fill();
@@ -679,13 +698,13 @@ class SnowballTossGame {
         this.ctx.globalAlpha = 1;
         
         // Draw snowball
-        this.ctx.fillStyle = '#ffffff';
+        this.ctx.fillStyle = fire ? '#ff4500' : '#ffffff';
         this.ctx.beginPath();
         this.ctx.arc(x + size/2, y + size/2, size/2, 0, Math.PI * 2);
         this.ctx.fill();
         
         // Shadow
-        this.ctx.fillStyle = 'rgba(0,0        this.ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        this.ctx.fillStyle = 'rgba(0,0,0,0.2)';
         this.ctx.beginPath();
         this.ctx.arc(x + size/2, y + size/2 + size/2, size/2, 0, Math.PI * 2);
         this.ctx.fill();
@@ -697,15 +716,17 @@ class SnowballTossGame {
         this.ctx.save();
         this.ctx.translate(this.playerX + this.PLAYER_SIZE/2, this.playerY + this.PLAYER_SIZE/2);
         
-        // Player skin colors
+        // Player skin colors and shapes
         const skins = [
-            '#ff6b35', // Default red
-            '#4299e1', // Blue
-            '#d69e2e', // Santa (gold)
-            '#38a169'  // Elf (green)
+            { color: '#ff6b35', emoji: '👦' }, // Kid
+            { color: '#000000', emoji: '🥷' }, // Ninja
+            { color: '#4a5568', emoji: '🤖' }, // Robot
+            { color: '#38a169', emoji: '🧝‍♀️' }, // Snow-Elf
+            { color: '#2d3748', emoji: '🐧' }  // Penguin
         ];
         
-        this.ctx.fillStyle = skins[this.playerSkin];
+        const skin = skins[this.playerSkin];
+        this.ctx.fillStyle = skin.color;
         this.ctx.fillRect(-this.PLAYER_SIZE/2, -this.PLAYER_SIZE/2, this.PLAYER_SIZE, this.PLAYER_SIZE);
         
         // Simple face
@@ -725,6 +746,15 @@ class SnowballTossGame {
             this.ctx.lineTo(this.mouseX, this.mouseY);
             this.ctx.stroke();
         }
+        
+        // Draw shield effect if active
+        if (this.shieldActive) {
+            this.ctx.strokeStyle = '#38a169';
+            this.ctx.lineWidth = 3;
+            this.ctx.beginPath();
+            this.ctx.arc(this.playerX + this.PLAYER_SIZE/2, this.playerY + this.PLAYER_SIZE/2, this.PLAYER_SIZE, 0, Math.PI * 2);
+            this.ctx.stroke();
+        }
     }
     
     showStartScreen() {
@@ -734,44 +764,13 @@ class SnowballTossGame {
             <div class="start-content">
                 <h1 class="start-title">Snowball Toss Adventure</h1>
                 <p class="start-description">
-                    Tap or click to throw snowballs at snowmen! Hit them for points, avoid missing too many, and defeat the boss!
+                    Tap anywhere to throw snowballs at snowmen! Hit them for points and unlock new skins!
                 </p>
-                <div class="skin-selector">
-                    <h3>Choose Your Skin</h3>
-                    <div class="skin-grid">
-                        <div class="skin-option" data-skin="0">
-                            <div class="skin-preview">👦</div>
-                            <div class="skin-name">Default</div>
-                        </div>
-                        <div class="skin-option" data-skin="1">
-                            <div class="skin-preview">🧊</div>
-                            <div class="skin-name">Blue Kid</div>
-                        </div>
-                        <div class="skin-option" data-skin="2">
-                            <div class="skin-preview">🎅</div>
-                            <div class="skin-name">Santa</div>
-                        </div>
-                        <div class="skin-option" data-skin="3">
-                            <div class="skin-preview">🧝</div>
-                            <div class="skin-name">Elf</div>
-                        </div>
-                    </div>
-                </div>
                 <button class="start-button">Start Game</button>
             </div>
         `;
         document.body.appendChild(startScreen);
         
-        // Skin selection
-        startScreen.querySelectorAll('.skin-option').forEach(option => {
-            option.addEventListener('click', () => {
-                startScreen.querySelectorAll('.skin-option').forEach(opt => opt.classList.remove('selected'));
-                option.classList.add('selected');
-                this.playerSkin = parseInt(option.dataset.skin);
-            });
-        });
-        
-        // Start game
         startScreen.querySelector('.start-button').addEventListener('click', () => {
             document.body.removeChild(startScreen);
             this.startGame();
@@ -783,6 +782,37 @@ class SnowballTossGame {
         this.statusElement.textContent = 'Game started! Good luck!';
         this.statusElement.className = 'status-message status-success';
         this.gameLoop();
+    }
+    
+    showSkinsMenu() {
+        document.getElementById('skins-menu').style.display = 'flex';
+        this.updateSkinUnlocks();
+    }
+    
+    hideSkinsMenu() {
+        document.getElementById('skins-menu').style.display = 'none';
+    }
+    
+    updateSkinUnlocks() {
+        document.querySelectorAll('.skin-option').forEach((option, index) => {
+            const unlockScores = [0, 20, 50, 100, 200];
+            const canUnlock = this.score >= unlockScores[index];
+            option.style.opacity = canUnlock ? '1' : '0.5';
+            option.querySelector('.skin-unlock').textContent = canUnlock ? 'Unlocked' : `Unlock at ${unlockScores[index]} pts`;
+        });
+    }
+    
+    showLevelClear() {
+        const levelClear = document.getElementById('level-clear');
+        levelClear.style.display = 'flex';
+        
+        setTimeout(() => {
+            levelClear.style.display = 'none';
+            // Continue to next level
+            this.level++;
+            this.levelElement.textContent = this.level;
+            this.adjustDifficulty();
+        }, 3000);
     }
     
     showGameOverScreen() {
@@ -802,21 +832,11 @@ class SnowballTossGame {
         });
     }
     
-    showLevelUpAnimation() {
-        const animation = document.createElement('div');
-        animation.className = 'level-up-animation';
-        animation.textContent = 'LEVEL UP!';
-        document.body.appendChild(animation);
-        
-        setTimeout(() => {
-            document.body.removeChild(animation);
-        }, 2000);
-    }
-    
     playSound(type) {
         // Placeholder for sound effects
         console.log(`Playing sound: ${type}`);
         // In a real implementation, you would play audio files here
+        // Example: new Audio('sounds/' + type + '.wav').play();
     }
     
     gameLoop() {
